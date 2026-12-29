@@ -1,0 +1,63 @@
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import os
+import urllib.request
+import urllib.error
+
+class PlanovaHandler(BaseHTTPRequestHandler):
+
+    def send_json(self, status, data):
+        output = json.dumps(data).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        self.wfile.write(output)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/":
+            self.send_json(200, {
+                "status": "online",
+                "name": "Planova AI Server"
+            })
+        else:
+            self.send_json(404, {"error": "Not found"})
+
+    def do_POST(self):
+        if self.path != "/chat":
+            self.send_json(404, {"error": "Not found"})
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            data = json.loads(self.rfile.read(length))
+            message = data.get("message", "").strip()
+
+            if not message:
+                self.send_json(400, {"error": "Message is empty"})
+                return
+
+            self.send_json(503, {
+                "error": "Cloud AI has not been connected yet."
+            })
+
+        except Exception as error:
+            self.send_json(500, {"error": str(error)})
+
+
+port = int(os.environ.get("PORT", 8000))
+
+server = HTTPServer(("0.0.0.0", port), PlanovaHandler)
+
+print(f"Planova online server running on port {port}")
+
+server.serve_forever()
